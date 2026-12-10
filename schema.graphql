@@ -1,0 +1,192 @@
+type ActivityPage {
+  items: [ActivitySummary!]!
+  total: Int!
+  limit: Int!
+  offset: Int!
+}
+
+type ActivitySummary {
+  activityId: String!
+  localDate: Date!
+  activityType: String!
+  distanceM: Float!
+  movingDurationS: Float
+  elapsedDurationS: Float
+
+  """Null for zero-distance runs."""
+  paceSPerKm: Float
+
+  """
+  moving | elapsed (no moving time recorded) | null when there is no pace.
+  """
+  paceBasis: String
+  averageHeartRate: Int
+  matchedWorkoutType: String
+}
+
+type AdherenceSummary {
+  fromDate: Date!
+  toDate: Date!
+  eligibleWorkouts: Int!
+  completedWorkouts: Int!
+  missedWorkouts: Int!
+  manuallyCompleted: Int!
+  completedWithActivity: Int!
+  adherencePct: Float
+  plannedDistanceM: Float!
+
+  """Distance of the activities matched to completed workouts (each once)."""
+  completedDistanceM: Float!
+  upcomingWorkouts: Int!
+  definition: String!
+}
+
+"""Date (isoformat)"""
+scalar Date
+
+"""Date with time (isoformat)"""
+scalar DateTime
+
+type MonthlyProgress {
+  year: Int!
+  month: Int!
+  runCount: Int!
+  activeDays: Int!
+  distanceM: Float!
+  movingDurationS: Float!
+  elapsedDurationS: Float!
+  averagePaceSPerKm: Float
+  averageDistanceM: Float
+
+  """
+  Runs whose pace used their recorded (elapsed) duration because no moving time was recorded, e.g. manual entries.
+  """
+  paceElapsedRuns: Int!
+
+  """Versus the previous month."""
+  distanceChangeM: Float
+
+  """Null when the previous month had no distance."""
+  distanceChangePct: Float
+}
+
+type PaceTrendPoint {
+  periodStart: Date!
+  period: TrendPeriod!
+  averagePaceSPerKm: Float
+  distanceM: Float!
+  runCount: Int!
+  paceElapsedRuns: Int!
+}
+
+type ProgressOverview {
+  today: Date!
+  timeZone: String!
+  hasData: Boolean!
+  thisWeek: WeeklyProgress!
+  previousWeek: WeeklyProgress!
+  distanceChangePct: Float
+  adherenceLast4Weeks: AdherenceSummary!
+  sync: SyncStatus!
+}
+
+type Query {
+  """This week, last week, recent adherence and freshness."""
+  progressOverview: ProgressOverview!
+
+  """Every ISO week overlapping the range, oldest first."""
+  weeklyProgress(from: Date!, to: Date!): [WeeklyProgress!]!
+
+  """Every calendar month overlapping the range, oldest first."""
+  monthlyProgress(from: Date!, to: Date!): [MonthlyProgress!]!
+
+  """Average pace per week or month (distance-weighted)."""
+  paceTrend(from: Date!, to: Date!, period: TrendPeriod! = WEEK): [PaceTrendPoint!]!
+
+  """
+  Completed scheduled run workouts / eligible scheduled run workouts x 100. Eligible: a run workout (not a rest day, not removed) of a plan that was active on its date, scheduled before today or already completed. Null when nothing was due.
+  """
+  trainingAdherence(from: Date!, to: Date!): AdherenceSummary!
+
+  """Planned versus completed training per ISO week."""
+  plannedVsActual(from: Date!, to: Date!): [TrainingComparison!]!
+
+  """Runs per week, active days and the current weekly streak."""
+  runningFrequency(from: Date!, to: Date!): RunningFrequency!
+
+  """The underlying runs, newest first (paginated)."""
+  activities(from: Date!, to: Date!, limit: Int! = 20, offset: Int! = 0, minDistanceM: Float = null, maxDistanceM: Float = null): ActivityPage!
+
+  """How fresh the analytics are."""
+  syncStatus: SyncStatus!
+}
+
+type RunningFrequency {
+  weeks: Int!
+  runs: Int!
+  activeDays: Int!
+  averageRunsPerWeek: Float!
+  weeksWithRuns: Int!
+  currentStreakWeeks: Int!
+}
+
+type SyncStatus {
+  """synchronized | catching_up | incomplete | stalled | unknown"""
+  state: String!
+  message: String!
+  lastProcessedAt: DateTime
+  lastEventAt: DateTime
+  lastRebuiltAt: DateTime
+  pendingEvents: Int
+  waitingPlanEvents: Int!
+  failedEvents: Int!
+  workerLastSeenAt: DateTime
+}
+
+type TrainingComparison {
+  weekStart: Date!
+  plannedDistanceM: Float!
+  actualDistanceM: Float!
+  distanceDifferenceM: Float!
+  plannedWorkouts: Int!
+  eligibleWorkouts: Int!
+  completedWorkouts: Int!
+  completedAsPlanned: Int!
+
+  """Matched runs more than 10 % off the planned distance."""
+  completedDifferentDistance: Int!
+  missedWorkouts: Int!
+
+  """Runs not matched to a planned workout."""
+  unplannedRuns: Int!
+  completionPct: Float
+}
+
+enum TrendPeriod {
+  WEEK
+  MONTH
+}
+
+"""Running volume of one ISO week (Monday start, local dates)."""
+type WeeklyProgress {
+  weekStart: Date!
+  runCount: Int!
+  activeDays: Int!
+  distanceM: Float!
+  movingDurationS: Float!
+  elapsedDurationS: Float!
+
+  """
+  Total pace time / total distance (s/km). Pace time = moving duration, or the recorded duration for runs without one (see paceElapsedRuns); null without data.
+  """
+  averagePaceSPerKm: Float
+  averageDistanceM: Float
+
+  """
+  Runs whose pace used their recorded (elapsed) duration because no moving time was recorded, e.g. manual entries.
+  """
+  paceElapsedRuns: Int!
+  plannedWorkouts: Int!
+  plannedDistanceM: Float!
+  completedWorkouts: Int!
+}

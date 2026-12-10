@@ -3,12 +3,16 @@
 The **Progress Service** of [RunCloud – AI Running Coach](https://github.com/BeFaster-MaliMedved/runcloud-infrastructure):
 Aggregated running statistics, distance and pace trends, consistency and planned-versus-completed analytics (GraphQL).
 
-> **Status: Milestone 2 (authentication).** The service starts, exposes health and OpenAPI endpoints,
-> and owns its own database schema. Business functionality arrives in later milestones.
+> **Status: Milestone 6 (analytics).** A Kafka worker projects activity, plan and workout events
+> into `progress_db`; the API serves weekly/monthly volume, pace trends, running frequency,
+> training adherence and planned-versus-actual comparisons through **GraphQL**. Projections can be
+> rebuilt and verified from the Activity Service (gRPC) and Training Plan Service snapshots.
+> Architecture, formulas and operations: `runcloud-infrastructure/docs/architecture/progress-service.md`,
+> `analytics-projections.md`, `docs/api/progress-graphql.md`, `docs/development/analytics-rebuild.md`.
 
 ## Tech
 
-Python 3.12 · FastAPI · Uvicorn · Pydantic v2 · SQLAlchemy 2 · Alembic · psycopg 3 · pytest · httpx2 · Ruff · uv
+Python 3.12 · FastAPI · Strawberry GraphQL · confluent-kafka · gRPC · Uvicorn · Pydantic v2 · SQLAlchemy 2 · Alembic · psycopg 3 · pytest · httpx2 · Ruff · uv
 
 ## Endpoints
 
@@ -19,6 +23,18 @@ Python 3.12 · FastAPI · Uvicorn · Pydantic v2 · SQLAlchemy 2 · Alembic · p
 | GET | `/health/ready` | Readiness: `200` if PostgreSQL is reachable, otherwise `503` |
 | GET | `/docs` | OpenAPI UI (`/openapi.json` for the schema) |
 | GET | `/v1/auth/whoami` | **Authenticated.** The caller's identity as verified by this service |
+| POST | `/graphql` | **Authenticated.** Analytics (queries only); schema in [`schema.graphql`](schema.graphql), regenerate with `make schema` |
+
+## Processes
+
+| Command | Container | Role |
+|---|---|---|
+| `uvicorn --factory app.main:create_app` | `progress-service` | API, migrations |
+| `python -m app.worker` (`--healthcheck`) | `progress-worker` | Consumes `runcloud.activities`, `runcloud.training-plans`, `runcloud.workouts` |
+| `python -m app.cli status \| rebuild \| verify \| dead-letters` | either | Operations (no HTTP endpoint) |
+
+`runcloud_proto/` is generated from `runcloud-infrastructure/contracts/proto` by
+`make sync-proto` there; never edit it by hand.
 
 Through the Kong gateway, every path is prefixed with **`/api/progress`**
 (e.g. `http://localhost:8000/api/progress/health/ready`).

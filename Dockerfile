@@ -20,6 +20,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY alembic.ini docker-entrypoint.sh ./
 COPY alembic ./alembic
 COPY runcloud_auth ./runcloud_auth
+COPY runcloud_proto ./runcloud_proto
 COPY app ./app
 
 RUN useradd --system --uid 10001 --no-create-home runcloud
