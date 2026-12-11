@@ -52,7 +52,8 @@ class Worker:
             consumer or create_kafka_consumer(settings),
             sleep=self.stopping.wait,
         )
-        self.lag_recorded_at = 0.0
+        # None = never: time.monotonic() starts near 0 at boot, so 0.0 would not be "long ago".
+        self.lag_recorded_at: float | None = None
         self.pending_lag_refresh = False
 
     def tick(self) -> list[str]:
@@ -60,7 +61,10 @@ class Worker:
         now = time.monotonic()
         # Lag costs broker round trips: refresh it periodically, and once as soon as the
         # consumer is idle (caught up) so the freshness state turns "synchronized" promptly.
-        due = now - self.lag_recorded_at >= self.settings.lag_refresh_seconds
+        due = (
+            self.lag_recorded_at is None
+            or now - self.lag_recorded_at >= self.settings.lag_refresh_seconds
+        )
         caught_up = not outcomes and self.pending_lag_refresh
         self.pending_lag_refresh = bool(outcomes) or (self.pending_lag_refresh and not caught_up)
         if due or caught_up:

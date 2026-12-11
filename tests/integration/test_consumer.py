@@ -209,6 +209,8 @@ def test_worker_records_lag_periodically_and_when_caught_up(pg_url, sessions, mo
     recorded: list[int] = []
     monkeypatch.setattr(worker.consumer, "record_lag", lambda: recorded.append(1))
     monkeypatch.setattr("app.worker.HEARTBEAT_FILE", __import__("pathlib").Path("/dev/null"))
+    # As on a freshly booted host: the monotonic clock is still below the refresh interval.
+    monkeypatch.setattr("app.worker.time.monotonic", lambda: 5.0)
 
     worker.tick()  # first tick: due
     worker.tick()  # busy, not due: no broker round trips
